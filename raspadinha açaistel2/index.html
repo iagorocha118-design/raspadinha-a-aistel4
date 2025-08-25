@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Raspadinha Açaistel</title>
+  <style>
+    :root { --roxo:#6a1b9a; --roxo2:#8e24aa; }
+    *{box-sizing:border-box}
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #f7f5fb;
+      color: #1f1147;
+      margin:0; padding:24px;
+    }
+    .wrap{
+      max-width:440px; margin:0 auto;
+    }
+    .card {
+      background:#fff; border-radius:16px; padding:20px;
+      box-shadow:0 10px 30px rgba(20,0,45,.10);
+    }
+    h1{color:var(--roxo); margin:4px 0 12px}
+    .subtitle{color:#5b4a88; font-size:14px; margin-bottom:10px}
+    #scratchBox{
+      position:relative; width:100%; aspect-ratio:1/1; border-radius:16px; overflow:hidden;
+      background:#f0eef6; border:2px dashed #d6c8f0;
+    }
+    #overlay{
+      position:absolute; inset:0; background:linear-gradient(135deg,#c7c2d8,#9f97c9);
+      cursor:grab;
+    }
+    #overlay.scratched{ opacity:.15; transition:.3s opacity; }
+    #result{
+      margin-top:14px; font-weight:700; font-size:18px;
+    }
+    .btn{
+      margin-top:14px; display:inline-block; padding:12px 18px; border-radius:10px;
+      background:var(--roxo); color:#fff; text-decoration:none; border:none; cursor:pointer;
+      font-weight:700;
+    }
+    .btn:disabled{opacity:.6; cursor:not-allowed}
+    .brand{margin-top:14px; font-size:12px; color:#6a5f8f}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Raspadinha Açaistel</h1>
+      <div class="subtitle">Raspe o quadro para descobrir se ganhou! (1 por dia)</div>
+      <div id="scratchBox">
+        <div id="under" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;color:#6a1b9a;font-weight:800;">
+          💜 Boa sorte!
+        </div>
+        <canvas id="overlay"></canvas>
+      </div>
+      <div id="result"> </div>
+      <button id="btnPlay" class="btn">Raspar agora</button>
+      <div class="brand">© Açaistel</div>
+    </div>
+  </div>
+
+  <script>
+    const overlay = document.getElementById("overlay");
+    const resultEl = document.getElementById("result");
+    const btnPlay = document.getElementById("btnPlay");
+    const box = document.getElementById("scratchBox");
+
+    const pad = (n)=> String(n).padStart(2,'0');
+    const todayStr = () => {
+      const d=new Date();
+      return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+    };
+
+    function canPlayToday(){
+      const last = localStorage.getItem("a3_lastday");
+      return last !== todayStr();
+    }
+
+    function prepareOverlay(){
+      const r = box.getBoundingClientRect();
+      overlay.width = r.width;
+      overlay.height = r.width;
+      const ctx = overlay.getContext("2d");
+      const grd = ctx.createLinearGradient(0,0,overlay.width,overlay.height);
+      grd.addColorStop(0,"#bdb9d1");
+      grd.addColorStop(1,"#9f97c9");
+      ctx.fillStyle = grd;
+      ctx.fillRect(0,0,overlay.width,overlay.height);
+      ctx.globalCompositeOperation = "destination-out";
+    }
+    window.addEventListener("resize", prepareOverlay);
+    prepareOverlay();
+
+    let scratching=false, revealed=false, pixelsErased=0;
+    function onPointerDown(e){ if(revealed) return; scratching=true; overlay.style.cursor="grabbing"; scratch(e); }
+    function onPointerUp(){ scratching=false; overlay.style.cursor="grab"; }
+    function scratch(e){
+      if(!scratching || revealed) return;
+      const rect = overlay.getBoundingClientRect();
+      const x = (e.touches? e.touches[0].clientX : e.clientX) - rect.left;
+      const y = (e.touches? e.touches[0].clientY : e.clientY) - rect.top;
+      const ctx = overlay.getContext("2d");
+      ctx.beginPath(); ctx.arc(x,y,24,0,Math.PI*2); ctx.fill();
+      pixelsErased += 1;
+      if(pixelsErased>120){ reveal(); }
+    }
+    overlay.addEventListener("mousedown", onPointerDown);
+    overlay.addEventListener("touchstart", onPointerDown, {passive:true});
+    overlay.addEventListener("mousemove", scratch);
+    overlay.addEventListener("touchmove", scratch, {passive:true});
+    window.addEventListener("mouseup", onPointerUp);
+    window.addEventListener("touchend", onPointerUp);
+
+    btnPlay.addEventListener("click", ()=>{ if(!revealed) reveal(); });
+
+    function reveal(){
+      if(revealed) return;
+      revealed = true;
+      overlay.classList.add("scratched");
+      overlay.removeEventListener("mousedown", onPointerDown);
+      overlay.removeEventListener("touchstart", onPointerDown);
+
+      if(!canPlayToday()){
+        resultEl.textContent = "⚠️ Você já raspou hoje. Volte amanhã!";
+        return;
+      }
+      localStorage.setItem("a3_lastday", todayStr());
+
+      resultEl.textContent = "❌ Não foi dessa vez, boa sorte na próxima compra!";
+    }
+  </script>
+</body>
+</html>
